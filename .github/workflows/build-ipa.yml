@@ -1,0 +1,35 @@
+name: Build MuseLite IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: |
+          set -e
+          ls -lh muse-lite-ios-v1.0.zip
+          unzip -o muse-lite-ios-v1.0.zip
+          ls MuseLite.xcodeproj
+      - name: Build unsigned app
+        run: |
+          set -e
+          xcodebuild -project MuseLite.xcodeproj -scheme MuseLite -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+          ls build/Build/Products/Release-iphoneos/
+      - name: Pack IPA
+        run: |
+          set -e
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "APP=$APP"
+          test -n "$APP"
+          rm -rf Payload MuseLite-unsigned.ipa
+          mkdir Payload
+          cp -r "$APP" Payload/
+          zip -r MuseLite-unsigned.ipa Payload
+          ls -lh MuseLite-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuseLite-unsigned-ipa
+          path: MuseLite-unsigned.ipa
